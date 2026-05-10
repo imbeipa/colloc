@@ -10,12 +10,10 @@
 
   Частное от деления целого на целое (делитель отличен от нуля).
 
-  Реализует математическое деление с округлением в сторону минус бесконечности
-  (floor division):
-    - Знаки a и b совпадают  => частное неотрицательное.
-    - Знаки различны, деление нацело => частное отрицательное.
-    - Знаки различны, остаток ненулевой => частное отрицательное,
-      |частное| = ⌊|a|/|b|⌋ + 1  (т.е. ADD_1N_N применяется к модулю).
+  Реализует евклидово деление:
+    a = b * q + r, где 0 <= r < |b|
+    Остаток всегда неотрицателен.
+    Если a < 0 и |a| не делится на |b| нацело, модуль частного увеличивается на 1.
 
   Параметры:
     1) NUMBZ* a — делимое (целое число)
@@ -51,7 +49,7 @@ NUMBZ* DIV_ZZ_Z(NUMBZ* a, NUMBZ* b)
         return NULL;
     }
 
-    /* Натуральное частное q = ⌊|a| / |b|⌋ */
+    /* Натуральное частное q_nat = ⌊|a| / |b|⌋ */
     NUMBN* quotient = DIV_NN_N(absA, absB);
     if (quotient == NULL)
     {
@@ -66,39 +64,35 @@ NUMBZ* DIV_ZZ_Z(NUMBZ* a, NUMBZ* b)
     */
     int signA = POZ_Z_D(a);
     int signB = POZ_Z_D(b);
-    int differentSigns = (signA == 1 && signB == 2) ||
-                         (signA == 2 && signB == 1);
 
     /*
-      Корректировка: при разных знаках и ненулевом остатке
-      увеличиваем модуль частного на 1.
+      Проверяем наличие остатка от деления модулей.
+      Для евклидова деления корректировка модуля частного нужна,
+      только если исходное делимое a < 0 и остаток ненулевой.
     */
-    if (differentSigns)
+    NUMBN* remainder = MOD_NN_N(absA, absB);
+    if (remainder == NULL)
     {
-        NUMBN* remainder = MOD_NN_N(absA, absB);
-        if (remainder == NULL)
+        free(quotient->A); free(quotient);
+        free(absA->A); free(absA);
+        free(absB->A); free(absB);
+        return NULL;
+    }
+    int hasRemainder = !(remainder->n == 1 && remainder->A[0] == 0);
+    free(remainder->A); free(remainder);
+
+    /* Корректировка по правилу евклидова деления */
+    if (signA == 1 && hasRemainder) // a отрицательное и есть остаток
+    {
+        NUMBN* corrected = ADD_1N_N(quotient);
+        free(quotient->A); free(quotient);
+        if (corrected == NULL)
         {
-            free(quotient->A); free(quotient);
             free(absA->A); free(absA);
             free(absB->A); free(absB);
             return NULL;
         }
-        int hasRemainder = !(remainder->n == 1 && remainder->A[0] == 0);
-        free(remainder->A); free(remainder);
-        
-        if (hasRemainder)
-        {
-            NUMBN* corrected = ADD_1N_N(quotient);
-            free(quotient->A);
-            free(quotient);
-            if (corrected == NULL)
-            {
-                free(absA->A); free(absA);
-                free(absB->A); free(absB);
-                return NULL;
-            }
-            quotient = corrected;
-        }
+        quotient = corrected;
     }
 
     /* Формируем результат NUMBZ */
@@ -128,7 +122,7 @@ NUMBZ* DIV_ZZ_Z(NUMBZ* a, NUMBZ* b)
     int isZero = (quotient->n == 1 && quotient->A[0] == 0);
     if (isZero)
         result->b = 0;
-    else if (differentSigns)
+    else if ((signA == 1 && signB == 2) || (signA == 2 && signB == 1))
         result->b = 1;
     else
         result->b = 0;

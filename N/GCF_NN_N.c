@@ -82,6 +82,8 @@ NUMBN* GCF_NN_N(NUMBN* a, NUMBN* b) {
             }
             freeNumbn(temp_b);
             temp_b = new_b;
+        } else {  // cmp == 0, temp_a == temp_b
+            break;
         }
     }
 

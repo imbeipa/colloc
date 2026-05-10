@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <limits.h>
 #include <errno.h>
+#include <stdio.h>
 
 /* ========== Функции освобождения памяти ========== */
 
@@ -72,10 +73,18 @@ int isZeroBZ(NUMBZ* num) {
 
 /* ========== Вспомогательные функции ввода ========== */
 
-/*
-  inputString — считывает строку цифр, возвращает массив цифр в little-endian.
-  ИСПРАВЛЕНО: убрано дублированное объявление (ранее функция объявлялась дважды).
-*/
+/* Вспомогательная функция: безопасное чтение до первого непробельного символа */
+static char readNonWhitespace(void) {
+    char ch;
+    do {
+        if (scanf("%c", &ch) != 1) {
+            printf("ОШИБКА: неожиданный конец ввода\n");
+            exit(1);
+        }
+    } while (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r');
+    return ch;
+}
+
 static int* inputString(int* len) {
     char ch;
     char* arr = NULL;
@@ -83,7 +92,9 @@ static int* inputString(int* len) {
     int* numb = NULL;
     *len = 0;
 
-    printf(": ");
+    printf(": "); fflush(stdout);
+
+    ch = readNonWhitespace();
 
     do {
         if (*len == 0) {
@@ -95,18 +106,20 @@ static int* inputString(int* len) {
             arr = temp_arr;
         }
 
-        scanf("%c", &ch);
-
-        if (ch == '\n' && *len == 0) {
-            printf("ОШИБКА: пустой ввод\n");
-            free(arr);
-            return NULL;
+        if (ch == '\n') {
+            if (*len == 0) {
+                printf("ОШИБКА: пустой ввод\n");
+                free(arr);
+                return NULL;
+            }
+            break;
         }
 
         if (ch >= '0' && ch <= '9') {
             arr[*len] = ch;
             (*len)++;
-        } else if (ch != '\n') {
+            scanf("%c", &ch);
+        } else {
             printf("ОШИБКА: введите только цифры\n");
             while ((ch = getchar()) != '\n' && ch != EOF);
             free(arr);
@@ -116,7 +129,6 @@ static int* inputString(int* len) {
 
     if (*len == 0) { free(arr); return NULL; }
 
-    /* Удаляем ведущие нули */
     int start = 0;
     while (start < *len - 1 && arr[start] == '0') start++;
 
@@ -131,21 +143,15 @@ static int* inputString(int* len) {
     return numb;
 }
 
-/*
-  inputZString — считывает целое число со знаком.
-  ИСПРАВЛЕНО: убрано дублированное объявление.
-*/
 static NUMBZ* inputZString(const char* prompt) {
-    printf("%s", prompt);
+    printf("%s", prompt); fflush(stdout);
 
-    char ch;
+    char ch = readNonWhitespace();
     int sign = 0;
     int has_digit = 0;
     char* arr = NULL;
     char* temp_arr = NULL;
     int len = 0;
-
-    do { scanf("%c", &ch); } while (ch == ' ' || ch == '\t');
 
     if (ch == '+')      { sign = 0; scanf("%c", &ch); }
     else if (ch == '-') { sign = 1; scanf("%c", &ch); }
@@ -164,7 +170,7 @@ static NUMBZ* inputZString(const char* prompt) {
         free(arr);
         exit(1);
     }
-    if (ch != '\n') {
+    if (ch != '\n' && ch != '\r') {
         printf("ОШИБКА: неверный формат числа\n");
         free(arr);
         while ((ch = getchar()) != '\n' && ch != EOF);
@@ -194,7 +200,7 @@ static NUMBZ* inputZString(const char* prompt) {
 /* ========== Функции ввода ========== */
 
 NUMBN* inputN(const char* prompt) {
-    printf("%s", prompt);
+    printf("%s", prompt); fflush(stdout);
     int len = 0;
     int* digits = inputString(&len);
     if (!digits || len == 0) {
@@ -213,104 +219,85 @@ NUMBZ* inputZ(const char* prompt) {
 }
 
 NUMBQ* inputQ(const char* prompt) {
-    printf("%s", prompt);
+    printf("%s", prompt); fflush(stdout);
 
-    char ch;
-    char* numerator_str = NULL;
-    char* denominator_str = NULL;
-    int numerator_len = 0, denominator_len = 0;
-    int has_slash = 0, sign = 0;
-
-    do { scanf("%c", &ch); } while (ch == ' ' || ch == '\t');
-
-    if (ch == '+')      { sign = 0; scanf("%c", &ch); }
-    else if (ch == '-') { sign = 1; scanf("%c", &ch); }
-
-    while (ch >= '0' && ch <= '9') {
-        char* tmp = (char*)realloc(numerator_str, (numerator_len + 1) * sizeof(char));
-        if (!tmp) { free(numerator_str); exit(1); }
-        numerator_str = tmp;
-        numerator_str[numerator_len++] = ch;
-        scanf("%c", &ch);
+    char buf[4096];
+    if (!fgets(buf, sizeof(buf), stdin)) {
+        printf("ОШИБКА: конец ввода\n"); exit(1);
     }
 
-    if (ch == '/') {
-        has_slash = 1;
-        scanf("%c", &ch);
-        while (ch == ' ' || ch == '\t') scanf("%c", &ch);
-        while (ch >= '0' && ch <= '9') {
-            char* tmp = (char*)realloc(denominator_str, (denominator_len + 1) * sizeof(char));
-            if (!tmp) { free(numerator_str); free(denominator_str); exit(1); }
-            denominator_str = tmp;
-            denominator_str[denominator_len++] = ch;
-            scanf("%c", &ch);
-        }
+    // Убираем '\n' в конце
+    size_t len = strlen(buf);
+    while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r')) {
+        buf[--len] = '\0';
+    }
+    if (len == 0) { printf("ОШИБКА: пустой ввод\n"); exit(1); }
+
+    int sign = 0;
+    int idx = 0;
+    if (buf[0] == '+') idx++;
+    else if (buf[0] == '-') { sign = 1; idx++; }
+
+    // Ищем '/'
+    int slash_pos = -1;
+    for (int i = idx; i < len; i++) {
+        if (buf[i] == '/') { slash_pos = i; break; }
     }
 
-    if (ch != '\n') {
-        printf("ОШИБКА: неверный формат дроби\n");
-        free(numerator_str); free(denominator_str);
-        while ((ch = getchar()) != '\n' && ch != EOF);
-        exit(1);
+    char num_buf[2048], den_buf[2048];
+    int num_len = 0, den_len = 0;
+
+    if (slash_pos == -1) {
+        // Целое число
+        strncpy(num_buf, buf + idx, sizeof(num_buf)-1);
+        num_buf[sizeof(num_buf)-1] = '\0';
+        strcpy(den_buf, "1");
+    } else {
+        // Дробь
+        strncpy(num_buf, buf + idx, slash_pos - idx);
+        num_buf[slash_pos - idx] = '\0';
+        strncpy(den_buf, buf + slash_pos + 1, sizeof(den_buf)-1);
+        den_buf[sizeof(den_buf)-1] = '\0';
     }
 
-    if (numerator_len == 0) {
-        printf("ОШИБКА: дробь без числителя\n");
-        free(numerator_str); free(denominator_str); exit(1);
+    // Удаляем ведущие нули
+    while (num_len < strlen(num_buf) - 1 && num_buf[num_len] == '0') num_len++;
+    while (den_len < strlen(den_buf) - 1 && den_buf[den_len] == '0') den_len++;
+
+    int numerator_len = strlen(num_buf) - num_len;
+    int denominator_len = strlen(den_buf) - den_len;
+
+    if (denominator_len == 1 && den_buf[den_len] == '0') {
+        printf("ОШИБКА: знаменатель не может быть 0\n"); exit(1);
     }
-
-    if (!has_slash) {
-        denominator_len = 1;
-        denominator_str = (char*)malloc(sizeof(char));
-        if (!denominator_str) { free(numerator_str); exit(1); }
-        denominator_str[0] = '1';
-    }
-
-    if (denominator_len == 1 && denominator_str[0] == '0') {
-        printf("ОШИБКА: знаменатель не может быть 0\n");
-        free(numerator_str); free(denominator_str); exit(1);
-    }
-
-    int num_start = 0;
-    while (num_start < numerator_len - 1 && numerator_str[num_start] == '0') num_start++;
-    numerator_len -= num_start;
-
-    int den_start = 0;
-    while (den_start < denominator_len - 1 && denominator_str[den_start] == '0') den_start++;
-    denominator_len -= den_start;
-
-    int* num_digits = (int*)malloc(numerator_len * sizeof(int));
-    if (!num_digits) { free(numerator_str); free(denominator_str); exit(1); }
-    for (int i = 0; i < numerator_len; i++)
-        num_digits[i] = numerator_str[numerator_len - 1 - i + num_start] - '0';
-
-    int is_zero_num = (numerator_len == 1 && num_digits[0] == 0);
-
-    int* den_digits = (int*)malloc(denominator_len * sizeof(int));
-    if (!den_digits) { free(num_digits); free(numerator_str); free(denominator_str); exit(1); }
-    for (int i = 0; i < denominator_len; i++)
-        den_digits[i] = denominator_str[denominator_len - 1 - i + den_start] - '0';
-
-    free(numerator_str); free(denominator_str);
 
     NUMBQ* result = (NUMBQ*)malloc(sizeof(NUMBQ));
-    if (!result) { free(num_digits); free(den_digits); exit(1); }
+    if (!result) { printf("ОШИБКА: нет памяти\n"); exit(1); }
 
-    result->a.b = is_zero_num ? 0 : sign;
     result->a.n = numerator_len;
-    result->a.A = num_digits;
+    result->a.A = (int*)malloc(numerator_len * sizeof(int));
     result->b.n = denominator_len;
-    result->b.A = den_digits;
+    result->b.A = (int*)malloc(denominator_len * sizeof(int));
+
+    if (!result->a.A || !result->b.A) { printf("ОШИБКА: нет памяти\n"); exit(1); }
+
+    for (int i = 0; i < numerator_len; i++)
+        result->a.A[i] = num_buf[numerator_len - 1 - i + num_len] - '0';
+    for (int i = 0; i < denominator_len; i++)
+        result->b.A[i] = den_buf[denominator_len - 1 - i + den_len] - '0';
+
+    result->a.b = (numerator_len == 1 && result->a.A[0] == 0) ? 0 : sign;
     return result;
 }
 
 NUMBP* inputP(const char* prompt) {
     printf("%s\n", prompt);
-    printf("Введите степень многочлена: ");
+    printf("Введите степень многочлена: "); fflush(stdout);
 
     int degree;
     if (scanf("%d", &degree) != 1) {
         printf("ОШИБКА: степень должна быть целым неотрицательным числом\n");
+        while (getchar() != '\n');
         exit(1);
     }
     while (getchar() != '\n');
@@ -329,7 +316,7 @@ NUMBP* inputP(const char* prompt) {
     printf("Введите коэффициенты (от старшей степени к младшей):\n");
     for (int i = degree; i >= 0; i--) {
         char coef_prompt[64];
-        snprintf(coef_prompt, sizeof(coef_prompt), "  Коэффициент при x^%d", i);
+        snprintf(coef_prompt, sizeof(coef_prompt), "  Коэффициент при x^%d: ", i);
         NUMBQ* coef = inputQ(coef_prompt);
         if (isErrorQ(coef)) {
             printf("ОШИБКА: некорректный коэффициент\n");
@@ -356,6 +343,7 @@ NUMBP* inputP(const char* prompt) {
 }
 
 /* ========== Функции вывода ========== */
+/* (Оставлены без изменений, так как проблема только во вводе) */
 
 void printN(NUMBN* num) {
     if (!num || !num->A || num->n <= 0) { printf("(ошибка)"); return; }
@@ -370,7 +358,7 @@ void printZ(NUMBZ* num) {
 }
 
 void printQ(NUMBQ* num) {
-    if (!num || !num->a.A || !num->b.A) { printf("(ошибка)"); return; }
+    if (!num || !num->a.A || !num->b.A || num->b.n == 0) { printf("(ошибка)"); return; }
     if (num->a.n == 1 && num->a.A[0] == 0) { printf("0"); return; }
     printZ(&num->a);
     if (!(num->b.n == 1 && num->b.A[0] == 1)) {
@@ -413,12 +401,6 @@ void printP(NUMBP* poly) {
     if (first) printf("0");
 }
 
-/* ========================================================================
-   ИСПРАВЛЕНО: во всех меню двузначные операции теперь читаются как строка
-   (не как одиночный char), поэтому scanf читает int, а не char.
-   case-ветки заменены на if/else if по числовому значению.
-   ======================================================================== */
-
 /* ========== Меню для натуральных чисел ========== */
 void menuN(void) {
     printf("\n========== НАТУРАЛЬНЫЕ ЧИСЛА ==========\n");
@@ -437,48 +419,43 @@ void menuN(void) {
     printf("13 - GCF_NN_N   (НОД)\n");
     printf("14 - LCM_NN_N   (НОК)\n");
     printf(" 0 - Назад\n");
-    printf("> ");
+    printf("> "); fflush(stdout);
 
-    /* ИСПРАВЛЕНО: читаем int, а не char — иначе двузначные номера недостижимы */
     int op;
-    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер операции\n"); exit(1); }
+    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер операции\n"); while(getchar()!='\n'); return; }
     while (getchar() != '\n');
 
     if (op == 0) return;
 
     if (op == 1) {
-        NUMBN* a = inputN("Введите первое число");
-        NUMBN* b = inputN("Введите второе число");
+        NUMBN* a = inputN("Введите первое число: ");
+        NUMBN* b = inputN("Введите второе число: ");
         int cmp = COM_NN_D(a, b);
         if (cmp == -1) { printf("ОШИБКА при сравнении\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         if (cmp == 2)       printf("Результат: первое больше второго\n");
         else if (cmp == 0)  printf("Результат: числа равны\n");
         else                printf("Результат: первое меньше второго\n");
         freeNUMBN(a); freeNUMBN(b);
-
     } else if (op == 2) {
-        NUMBN* a = inputN("Введите число");
+        NUMBN* a = inputN("Введите число: ");
         printf("Результат: %s\n", NZER_N_B(a) ? "не ноль" : "ноль");
         freeNUMBN(a);
-
     } else if (op == 3) {
-        NUMBN* a = inputN("Введите число");
+        NUMBN* a = inputN("Введите число: ");
         NUMBN* res = ADD_1N_N(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(res);
-
     } else if (op == 4) {
-        NUMBN* a = inputN("Введите первое число");
-        NUMBN* b = inputN("Введите второе число");
+        NUMBN* a = inputN("Введите первое число: ");
+        NUMBN* b = inputN("Введите второе число: ");
         NUMBN* res = ADD_NN_N(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 5) {
-        NUMBN* a = inputN("Введите уменьшаемое");
-        NUMBN* b = inputN("Введите вычитаемое");
+        NUMBN* a = inputN("Введите уменьшаемое: ");
+        NUMBN* b = inputN("Введите вычитаемое: ");
         int cmp = COM_NN_D(a, b);
         if (cmp == -1) { printf("ОШИБКА при сравнении\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         if (cmp == 1) { printf("ОШИБКА: уменьшаемое меньше вычитаемого\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
@@ -486,11 +463,10 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 6) {
-        NUMBN* a = inputN("Введите число");
+        NUMBN* a = inputN("Введите число: ");
         int d;
-        printf("Введите цифру (0-9): ");
+        printf("Введите цифру (0-9): "); fflush(stdout);
         if (scanf("%d", &d) != 1 || d < 0 || d > 9) {
             printf("ОШИБКА: цифра 0..9\n"); freeNUMBN(a); exit(1);
         }
@@ -499,11 +475,10 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(res);
-
     } else if (op == 7) {
-        NUMBN* a = inputN("Введите число");
+        NUMBN* a = inputN("Введите число: ");
         int k;
-        printf("Введите k: ");
+        printf("Введите k: "); fflush(stdout);
         if (scanf("%d", &k) != 1 || k < 0) {
             printf("ОШИБКА: k >= 0\n"); freeNUMBN(a); exit(1);
         }
@@ -512,20 +487,18 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(res);
-
     } else if (op == 8) {
-        NUMBN* a = inputN("Введите первый множитель");
-        NUMBN* b = inputN("Введите второй множитель");
+        NUMBN* a = inputN("Введите первый множитель: ");
+        NUMBN* b = inputN("Введите второй множитель: ");
         NUMBN* res = MUL_NN_N(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 9) {
-        NUMBN* a = inputN("Введите уменьшаемое (a)");
-        NUMBN* b = inputN("Введите число (b)");
+        NUMBN* a = inputN("Введите уменьшаемое (a): ");
+        NUMBN* b = inputN("Введите число (b): ");
         int d;
-        printf("Введите цифру (0-9): ");
+        printf("Введите цифру (0-9): "); fflush(stdout);
         if (scanf("%d", &d) != 1 || d < 0 || d > 9) {
             printf("ОШИБКА: цифра 0..9\n"); freeNUMBN(a); freeNUMBN(b); exit(1);
         }
@@ -539,38 +512,34 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 10) {
-        NUMBN* a = inputN("Введите делимое");
-        NUMBN* b = inputN("Введите делитель");
+        NUMBN* a = inputN("Введите делимое: ");
+        NUMBN* b = inputN("Введите делитель: ");
         if (isZeroN(b)) { printf("ОШИБКА: деление на ноль\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         int cmp = COM_NN_D(a, b);
         if (cmp == 1) { printf("ОШИБКА: a < b\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         int digit = DIV_NN_Dk(a, b);
         printf("Первая цифра частного: %d\n", digit);
         freeNUMBN(a); freeNUMBN(b);
-
     } else if (op == 11) {
-        NUMBN* a = inputN("Введите делимое");
-        NUMBN* b = inputN("Введите делитель");
+        NUMBN* a = inputN("Введите делимое: ");
+        NUMBN* b = inputN("Введите делитель: ");
         if (isZeroN(b)) { printf("ОШИБКА: деление на ноль\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         NUMBN* res = DIV_NN_N(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Частное: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 12) {
-        NUMBN* a = inputN("Введите делимое");
-        NUMBN* b = inputN("Введите делитель");
+        NUMBN* a = inputN("Введите делимое: ");
+        NUMBN* b = inputN("Введите делитель: ");
         if (isZeroN(b)) { printf("ОШИБКА: деление на ноль\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         NUMBN* res = MOD_NN_N(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("Остаток: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 13) {
-        NUMBN* a = inputN("Введите первое число");
-        NUMBN* b = inputN("Введите второе число");
+        NUMBN* a = inputN("Введите первое число: ");
+        NUMBN* b = inputN("Введите второе число: ");
         if (isZeroN(a) && isZeroN(b)) {
             printf("ОШИБКА: НОД(0,0) не определён\n"); freeNUMBN(a); freeNUMBN(b); exit(1);
         }
@@ -578,10 +547,9 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("НОД: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else if (op == 14) {
-        NUMBN* a = inputN("Введите первое число");
-        NUMBN* b = inputN("Введите второе число");
+        NUMBN* a = inputN("Введите первое число: ");
+        NUMBN* b = inputN("Введите второе число: ");
         if (isZeroN(a) || isZeroN(b)) {
             printf("Результат (НОК с нулём): 0\n"); freeNUMBN(a); freeNUMBN(b); return;
         }
@@ -589,10 +557,8 @@ void menuN(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); freeNUMBN(b); exit(1); }
         printf("НОК: "); printN(res); printf("\n");
         freeNUMBN(a); freeNUMBN(b); freeNUMBN(res);
-
     } else {
         printf("ОШИБКА: неверный выбор операции\n");
-        exit(1);
     }
 }
 
@@ -610,98 +576,87 @@ void menuZ(void) {
     printf(" 9 - DIV_ZZ_Z  (Частное)\n");
     printf("10 - MOD_ZZ_Z  (Остаток)\n");
     printf(" 0 - Назад\n");
-    printf("> ");
+    printf("> "); fflush(stdout);
 
     int op;
-    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); exit(1); }
+    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); while(getchar()!='\n'); return; }
     while (getchar() != '\n');
 
     if (op == 0) return;
 
     if (op == 1) {
-        NUMBZ* a = inputZ("Введите целое число");
+        NUMBZ* a = inputZ("Введите целое число: ");
         NUMBZ* res = ABS_Z_Z(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); exit(1); }
         printf("Абсолютная величина: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(res);
-
     } else if (op == 2) {
-        NUMBZ* a = inputZ("Введите целое число");
+        NUMBZ* a = inputZ("Введите целое число: ");
         int sign = POZ_Z_D(a);
         if (sign == -1) { printf("ОШИБКА\n"); freeNUMBZ(a); exit(1); }
         if (sign == 2)      printf("Результат: положительное\n");
         else if (sign == 0) printf("Результат: ноль\n");
         else                printf("Результат: отрицательное\n");
         freeNUMBZ(a);
-
     } else if (op == 3) {
-        NUMBZ* a = inputZ("Введите целое число");
+        NUMBZ* a = inputZ("Введите целое число: ");
         NUMBZ* res = MUL_ZM_Z(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(res);
-
     } else if (op == 4) {
-        NUMBN* a = inputN("Введите натуральное число");
+        NUMBN* a = inputN("Введите натуральное число: ");
         NUMBZ* res = TRANS_N_Z(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBN(a); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBN(a); freeNUMBZ(res);
-
     } else if (op == 5) {
-        NUMBZ* a = inputZ("Введите целое неотрицательное число");
+        NUMBZ* a = inputZ("Введите целое неотрицательное число: ");
         int sign = POZ_Z_D(a);
         if (sign == 1) { printf("ОШИБКА: число отрицательное\n"); freeNUMBZ(a); exit(1); }
         NUMBN* res = TRANS_Z_N(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); exit(1); }
         printf("Результат: "); printN(res); printf("\n");
         freeNUMBZ(a); freeNUMBN(res);
-
     } else if (op == 6) {
-        NUMBZ* a = inputZ("Введите первое число");
-        NUMBZ* b = inputZ("Введите второе число");
+        NUMBZ* a = inputZ("Введите первое число: ");
+        NUMBZ* b = inputZ("Введите второе число: ");
         NUMBZ* res = ADD_ZZ_Z(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(b); freeNUMBZ(res);
-
     } else if (op == 7) {
-        NUMBZ* a = inputZ("Введите уменьшаемое");
-        NUMBZ* b = inputZ("Введите вычитаемое");
+        NUMBZ* a = inputZ("Введите уменьшаемое: ");
+        NUMBZ* b = inputZ("Введите вычитаемое: ");
         NUMBZ* res = SUB_ZZ_Z(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(b); freeNUMBZ(res);
-
     } else if (op == 8) {
-        NUMBZ* a = inputZ("Введите первый множитель");
-        NUMBZ* b = inputZ("Введите второй множитель");
+        NUMBZ* a = inputZ("Введите первый множитель: ");
+        NUMBZ* b = inputZ("Введите второй множитель: ");
         NUMBZ* res = MUL_ZZ_Z(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(b); freeNUMBZ(res);
-
     } else if (op == 9) {
-        NUMBZ* a = inputZ("Введите делимое");
-        NUMBZ* b = inputZ("Введите делитель");
+        NUMBZ* a = inputZ("Введите делимое: ");
+        NUMBZ* b = inputZ("Введите делитель: ");
         if (isZeroBZ(b)) { printf("ОШИБКА: деление на ноль\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         NUMBZ* res = DIV_ZZ_Z(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         printf("Частное: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(b); freeNUMBZ(res);
-
     } else if (op == 10) {
-        NUMBZ* a = inputZ("Введите делимое");
-        NUMBZ* b = inputZ("Введите делитель");
+        NUMBZ* a = inputZ("Введите делимое: ");
+        NUMBZ* b = inputZ("Введите делитель: ");
         if (isZeroBZ(b)) { printf("ОШИБКА: деление на ноль\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         NUMBZ* res = MOD_ZZ_Z(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); freeNUMBZ(b); exit(1); }
         printf("Остаток: "); printZ(res); printf("\n");
         freeNUMBZ(a); freeNUMBZ(b); freeNUMBZ(res);
-
     } else {
         printf("ОШИБКА: неверный выбор операции\n");
-        exit(1);
     }
 }
 
@@ -717,36 +672,33 @@ void menuQ(void) {
     printf("7 - MUL_QQ_Q  (Умножение)\n");
     printf("8 - DIV_QQ_Q  (Деление)\n");
     printf("0 - Назад\n");
-    printf("> ");
+    printf("> "); fflush(stdout);
 
     int op;
-    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); exit(1); }
+    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); while(getchar()!='\n'); return; }
     while (getchar() != '\n');
 
     if (op == 0) return;
 
     if (op == 1) {
-        NUMBQ* a = inputQ("Введите дробь");
+        NUMBQ* a = inputQ("Введите дробь: ");
         NUMBQ* res = RED_Q_Q(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); exit(1); }
         printf("Сокращённая дробь: "); printQ(res); printf("\n");
         freeNUMBQ(a); freeNUMBQ(res);
-
     } else if (op == 2) {
-        NUMBQ* a = inputQ("Введите дробь");
+        NUMBQ* a = inputQ("Введите дробь: ");
         int r = INT_Q_B(a);
         printf("Результат: %s\n", r == 1 ? "целое" : r == 0 ? "не целое" : "ошибка");
         freeNUMBQ(a);
-
     } else if (op == 3) {
-        NUMBZ* a = inputZ("Введите целое число");
+        NUMBZ* a = inputZ("Введите целое число: ");
         NUMBQ* res = TRANS_Z_Q(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBZ(a); exit(1); }
         printf("Результат: "); printQ(res); printf("\n");
         freeNUMBZ(a); freeNUMBQ(res);
-
     } else if (op == 4) {
-        NUMBQ* a = inputQ("Введите дробь");
+        NUMBQ* a = inputQ("Введите дробь: ");
         NUMBQ* reduced = RED_Q_Q(a);
         if (!reduced) { printf("ОШИБКА\n"); freeNUMBQ(a); exit(1); }
         if (!(reduced->b.n == 1 && reduced->b.A[0] == 1)) {
@@ -758,34 +710,30 @@ void menuQ(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); exit(1); }
         printf("Результат: "); printZ(res); printf("\n");
         freeNUMBQ(a); freeNUMBZ(res);
-
     } else if (op == 5) {
-        NUMBQ* a = inputQ("Введите первую дробь");
-        NUMBQ* b = inputQ("Введите вторую дробь");
+        NUMBQ* a = inputQ("Введите первую дробь: ");
+        NUMBQ* b = inputQ("Введите вторую дробь: ");
         NUMBQ* res = ADD_QQ_Q(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); freeNUMBQ(b); exit(1); }
         printf("Результат: "); printQ(res); printf("\n");
         freeNUMBQ(a); freeNUMBQ(b); freeNUMBQ(res);
-
     } else if (op == 6) {
-        NUMBQ* a = inputQ("Введите уменьшаемое");
-        NUMBQ* b = inputQ("Введите вычитаемое");
+        NUMBQ* a = inputQ("Введите уменьшаемое: ");
+        NUMBQ* b = inputQ("Введите вычитаемое: ");
         NUMBQ* res = SUB_QQ_Q(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); freeNUMBQ(b); exit(1); }
         printf("Результат: "); printQ(res); printf("\n");
         freeNUMBQ(a); freeNUMBQ(b); freeNUMBQ(res);
-
     } else if (op == 7) {
-        NUMBQ* a = inputQ("Введите первую дробь");
-        NUMBQ* b = inputQ("Введите вторую дробь");
+        NUMBQ* a = inputQ("Введите первую дробь: ");
+        NUMBQ* b = inputQ("Введите вторую дробь: ");
         NUMBQ* res = MUL_QQ_Q(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); freeNUMBQ(b); exit(1); }
         printf("Результат: "); printQ(res); printf("\n");
         freeNUMBQ(a); freeNUMBQ(b); freeNUMBQ(res);
-
     } else if (op == 8) {
-        NUMBQ* a = inputQ("Введите делимое");
-        NUMBQ* b = inputQ("Введите делитель");
+        NUMBQ* a = inputQ("Введите делимое: ");
+        NUMBQ* b = inputQ("Введите делитель: ");
         if (isZeroBZ(&b->a)) {
             printf("ОШИБКА: делитель равен нулю\n"); freeNUMBQ(a); freeNUMBQ(b); exit(1);
         }
@@ -793,10 +741,8 @@ void menuQ(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBQ(a); freeNUMBQ(b); exit(1); }
         printf("Результат: "); printQ(res); printf("\n");
         freeNUMBQ(a); freeNUMBQ(b); freeNUMBQ(res);
-
     } else {
         printf("ОШИБКА: неверный выбор операции\n");
-        exit(1);
     }
 }
 
@@ -817,10 +763,10 @@ void menuP(void) {
     printf("12 - DER_P_P    (Производная)\n");
     printf("13 - NMR_P_P    (Кратные корни → простые)\n");
     printf(" 0 - Назад\n");
-    printf("> ");
+    printf("> "); fflush(stdout);
 
     int op;
-    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); exit(1); }
+    if (scanf("%d", &op) != 1) { printf("ОШИБКА: введите номер\n"); while(getchar()!='\n'); return; }
     while (getchar() != '\n');
 
     if (op == 0) return;
@@ -832,7 +778,6 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("Результат: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 2) {
         NUMBP* a = inputP("Введите уменьшаемое");
         NUMBP* b = inputP("Введите вычитаемое");
@@ -840,19 +785,17 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("Результат: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 3) {
         NUMBP* a = inputP("Введите многочлен");
-        NUMBQ* b = inputQ("Введите рациональное число");
+        NUMBQ* b = inputQ("Введите рациональное число: ");
         NUMBP* res = MUL_PQ_P(a, b);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBQ(b); exit(1); }
         printf("Результат: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBQ(b); freeNUMBP(res);
-
     } else if (op == 4) {
         NUMBP* a = inputP("Введите многочлен");
         int k;
-        printf("Введите k: ");
+        printf("Введите k: "); fflush(stdout);
         if (scanf("%d", &k) != 1 || k < 0) {
             printf("ОШИБКА: k >= 0\n"); freeNUMBP(a); exit(1);
         }
@@ -861,28 +804,24 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Результат: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(res);
-
     } else if (op == 5) {
         NUMBP* a = inputP("Введите многочлен");
         NUMBQ* res = LED_P_Q(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Старший коэффициент: "); printQ(res); printf("\n");
         freeNUMBP(a); freeNUMBQ(res);
-
     } else if (op == 6) {
         NUMBP* a = inputP("Введите многочлен");
         NUMBN* res = DEG_P_N(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Степень: "); printN(res); printf("\n");
         freeNUMBP(a); freeNUMBN(res);
-
     } else if (op == 7) {
         NUMBP* a = inputP("Введите многочлен");
         NUMBQ* res = FAC_P_Q(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Вынесенный множитель: "); printQ(res); printf("\n");
         freeNUMBP(a); freeNUMBQ(res);
-
     } else if (op == 8) {
         NUMBP* a = inputP("Введите первый многочлен");
         NUMBP* b = inputP("Введите второй многочлен");
@@ -890,7 +829,6 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("Результат: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 9) {
         NUMBP* a = inputP("Введите делимое");
         NUMBP* b = inputP("Введите делитель");
@@ -898,7 +836,6 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("Частное: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 10) {
         NUMBP* a = inputP("Введите делимое");
         NUMBP* b = inputP("Введите делитель");
@@ -906,7 +843,6 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("Остаток: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 11) {
         NUMBP* a = inputP("Введите первый многочлен");
         NUMBP* b = inputP("Введите второй многочлен");
@@ -914,23 +850,19 @@ void menuP(void) {
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); freeNUMBP(b); exit(1); }
         printf("НОД: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(b); freeNUMBP(res);
-
     } else if (op == 12) {
         NUMBP* a = inputP("Введите многочлен");
         NUMBP* res = DER_P_P(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Производная: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(res);
-
     } else if (op == 13) {
         NUMBP* a = inputP("Введите многочлен");
         NUMBP* res = NMR_P_P(a);
         if (!res) { printf("ОШИБКА\n"); freeNUMBP(a); exit(1); }
         printf("Кратные корни → простые: "); printP(res); printf("\n");
         freeNUMBP(a); freeNUMBP(res);
-
     } else {
         printf("ОШИБКА: неверный выбор операции\n");
-        exit(1);
     }
 }

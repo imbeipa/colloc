@@ -54,13 +54,22 @@ NUMBQ* RED_Q_Q(NUMBQ* a) {
         return NULL;
     }
     
-    NUMBN* gcd = GCF_NN_N(TRANS_Z_N(absNum), &a->b);
-    if (!gcd) {
+    NUMBN* absNumN = TRANS_Z_N(absNum);
+    if (!absNumN) {
         free(absNum->A); free(absNum);
         free(result);
         return NULL;
     }
     
+    NUMBN* gcd = GCF_NN_N(absNumN, &a->b);
+    if (!gcd) {
+        free(absNumN->A); free(absNumN);
+        free(absNum->A); free(absNum);
+        free(result);
+        return NULL;
+    }
+    
+    free(absNumN->A); free(absNumN);
     free(absNum->A); free(absNum);
 
     /* числитель / НОД — используем DIV_ZZ_Z, передавая gcd как целое */

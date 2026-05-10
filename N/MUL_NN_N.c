@@ -30,8 +30,8 @@ NUMBN* MUL_NN_N(NUMBN* a, NUMBN* b) {
     }
     result->A[0] = 0;
     
-    // Умножение: a * b = sum(b * a[i] * 10^(n-i-1))
-    for (int i = a->n - 1; i >= 0; i--) {
+    // Умножение: a * b = sum(b * a[i] * 10^i)
+    for (int i = 0; i < a->n; i++) {
         // Умножаем b на цифру a[i]
         NUMBN* temp = MUL_ND_N(b, a->A[i]);
         if (!temp) {
@@ -40,8 +40,8 @@ NUMBN* MUL_NN_N(NUMBN* a, NUMBN* b) {
             return NULL;
         }
         
-        // Сдвигаем на позицию (умножаем на 10^(n-i-1))
-        int shift = a->n - i - 1;
+        // Сдвигаем на позицию i (умножение на 10^i)
+        int shift = i;
         NUMBN* shifted = MUL_Nk_N(temp, shift);
         free(temp->A);
         free(temp);
