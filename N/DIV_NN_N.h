@@ -6,8 +6,8 @@
     Цифры хранятся от младшего разряда к старшему (little-endian).
 
     Параметры:
-        1) const NUMBN* A – делимое (натуральное число)
-        2) const NUMBN* B – делитель (натуральное число, > 0)
+        1) NUMBN* A – делимое (натуральное число)
+        2) NUMBN* B – делитель (натуральное число, > 0)
 
     Возвращает: NUMBN* – частное Q (натуральное число, может быть 0), или NULL при ошибке
 
@@ -17,6 +17,6 @@
 #ifndef _DIV_NN_N_H_
 #define _DIV_NN_N_H_
 
-NUMBN* DIV_NN_N(const NUMBN* A, const NUMBN* B);
+NUMBN* DIV_NN_N(NUMBN* A, NUMBN* B);
 
 #endif

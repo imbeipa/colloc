@@ -48,13 +48,13 @@ NUMBQ* RED_Q_Q(NUMBQ* a) {
         return result;
     }
 
-    NUMBN* absNum = ABS_Z_N(&a->a);
+    NUMBZ* absNum = ABS_Z_Z(&a->a);
     if (!absNum) {
         free(result);
         return NULL;
     }
     
-    NUMBN* gcd = GCF_NN_N(absNum, &a->b);
+    NUMBN* gcd = GCF_NN_N(TRANS_Z_N(absNum), &a->b);
     if (!gcd) {
         free(absNum->A); free(absNum);
         free(result);

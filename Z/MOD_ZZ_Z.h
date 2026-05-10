@@ -1,5 +1,5 @@
-#ifndef POZ_Z_D_H
-#define POZ_Z_D_H
+#ifndef MOD_ZZ_Z_H
+#define MOD_ZZ_Z_H
 
 
 /*

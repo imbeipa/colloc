@@ -16,6 +16,6 @@
 #define _ABS_Z_Z_H_
 
 
-NUMBZ* ABS_Z_Z(const NUMBZ* num);
+NUMBZ* ABS_Z_Z(NUMBZ* num);
 
 #endif

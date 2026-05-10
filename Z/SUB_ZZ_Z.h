@@ -5,8 +5,8 @@
     Цифры хранятся от младшего разряда к старшему (little-endian).
 
     Параметры:
-        1) const NUMBZ* A – уменьшаемое
-        2) const NUMBZ* B – вычитаемое
+        1) NUMBZ* A – уменьшаемое
+        2) NUMBZ* B – вычитаемое
 
     Возвращает: NUMBZ* – разность, или NULL при ошибке
 
@@ -17,6 +17,6 @@
 #define _SUB_ZZ_Z_H_
 
 
-NUMBZ* SUB_ZZ_Z(const NUMBZ* A, const NUMBZ* B);
+NUMBZ* SUB_ZZ_Z(NUMBZ* A, NUMBZ* B);
 
 #endif

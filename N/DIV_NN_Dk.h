@@ -9,8 +9,8 @@
     Цифры хранятся от младшего разряда к старшему (little-endian).
 
     Параметры:
-        1) const NUMBN* A – делимое (натуральное число)
-        2) const NUMBN* B – делитель (натуральное число, > 0)
+        1) NUMBN* A – делимое (натуральное число)
+        2) NUMBN* B – делитель (натуральное число, > 0)
 
     Возвращает: int – цифра q (0, если A < B, иначе 1..9)
 
@@ -21,6 +21,6 @@
 #define _DIV_NN_DK_H_
 
 
-int DIV_NN_Dk(const NUMBN* A, const NUMBN* B);
+int DIV_NN_Dk(NUMBN* A, NUMBN* B);
 
 #endif

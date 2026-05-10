@@ -9,8 +9,8 @@
     Коэффициенты хранятся от младшей степени к старшей (C[0] – свободный член).
 
     Параметры:
-        1) const NUMBP* A – делимое (многочлен)
-        2) const NUMBP* B – делитель (ненулевой многочлен)
+        1)NUMBP* A – делимое (многочлен)
+        2)NUMBP* B – делитель (ненулевой многочлен)
 
     Возвращает: NUMBP* – остаток R = A mod B, или NULL при ошибке
 
@@ -19,7 +19,7 @@
 */
 #include "../include_DM.h"
 
-NUMBP* MOD_PP_P(const NUMBP* A, const NUMBP* B) {
+NUMBP* MOD_PP_P(NUMBP* A, NUMBP* B) {
     if (!A || !B) return NULL;
 
     NUMBP* Q = DIV_PP_P(A, B);

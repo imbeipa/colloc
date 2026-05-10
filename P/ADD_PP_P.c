@@ -17,7 +17,7 @@ static int is_zero_q(NUMBQ* q) {
     return POZ_Z_D(&q->a) == 0;
 }
 
-static NUMBQ* zero_q(void) {
+/*static NUMBQ* zero_q(void) {
     NUMBQ* zero = (NUMBQ*)malloc(sizeof(NUMBQ));
     if (!zero) return NULL;
     
@@ -40,7 +40,7 @@ static NUMBQ* zero_q(void) {
     zero->a.A[0] = 0;
     
     return zero;
-}
+}*/
 
 static NUMBQ* copy_q(NUMBQ* src) {
     if (!src) return NULL;

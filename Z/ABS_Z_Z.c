@@ -15,7 +15,7 @@
 
 #include "../include_DM.h"
 
-NUMBZ* ABS_Z_Z(const NUMBZ* num) {
+NUMBZ* ABS_Z_Z(NUMBZ* num) {
     if (!num || num->A == NULL || num->n <= 0) return NULL;
 
     NUMBZ* result = (NUMBZ*)malloc(sizeof(NUMBZ));

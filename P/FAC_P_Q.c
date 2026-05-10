@@ -60,7 +60,7 @@ NUMBQ* FAC_P_Q(NUMBP* p) {
     
     int firstNonZero = -1;
     for (int i = 0; i <= p->m; i++) {
-        if (!isZeroN(&p->C[i].a)) {
+        if (!isZeroN(TRANS_Z_N(&p->C[i].a))) {
             firstNonZero = i;
             break;
         }
@@ -71,13 +71,13 @@ NUMBQ* FAC_P_Q(NUMBP* p) {
     }
     
     /* шаг 1: НОД числителей */
-    NUMBN* gcdNum = ABS_Z_N(&p->C[firstNonZero].a);
+    NUMBN* gcdNum = TRANS_Z_N(ABS_Z_Z(&p->C[firstNonZero].a));
     if (!gcdNum) return NULL;
 
     for (int i = firstNonZero + 1; i <= p->m; i++) {
-        if (isZeroN(&p->C[i].a)) continue;
+        if (isZeroN(TRANS_Z_N(&p->C[i].a))) continue;
         
-        NUMBN* absCoef = ABS_Z_N(&p->C[i].a);
+        NUMBN* absCoef = TRANS_Z_N(ABS_Z_Z(&p->C[i].a));
         if (!absCoef) {
             free(gcdNum->A); free(gcdNum);
             return NULL;
@@ -101,7 +101,7 @@ NUMBQ* FAC_P_Q(NUMBP* p) {
     }
 
     for (int i = firstNonZero + 1; i <= p->m; i++) {
-        if (isZeroN(&p->C[i].a)) continue;
+        if (isZeroN(TRANS_Z_N(&p->C[i].a))) continue;
         
         NUMBN* newLcm = LCM_NN_N(lcmDen, &p->C[i].b);
         free(lcmDen->A); free(lcmDen);

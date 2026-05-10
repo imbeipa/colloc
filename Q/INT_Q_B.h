@@ -15,6 +15,6 @@ INT_Q_B
 Возвращает результат типа int
 */
 
-int INT_Q_B(NUMBQ q)
+int INT_Q_B(NUMBQ* q);
 
 #endif

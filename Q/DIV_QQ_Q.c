@@ -86,13 +86,13 @@ NUMBQ* DIV_QQ_Q(NUMBQ* a, NUMBQ* b) {
         return NULL;
     }
 
-    NUMBN* r_abs = ABS_Z_N(&b->a);
+    NUMBZ* r_abs = ABS_Z_Z(&b->a);
     if (r_abs == NULL) {
         free(num->A); free(num);
         return NULL;
     }
 
-    NUMBN* den = MUL_NN_N(&a->b, r_abs);
+    NUMBN* den = MUL_NN_N(&a->b, TRANS_Z_N(r_abs));
     free(r_abs->A); free(r_abs);
     if (den == NULL) {
         free(num->A); free(num);

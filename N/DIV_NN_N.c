@@ -17,7 +17,7 @@ static NUMBN* copyN(const NUMBN* src) {
     return dst;
 }
 
-NUMBN* DIV_NN_N(const NUMBN* A, const NUMBN* B) {
+NUMBN* DIV_NN_N(NUMBN* A, NUMBN* B) {
     if (!A || !B) return NULL;
 
     // Создаём 0
